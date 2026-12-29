@@ -3,9 +3,9 @@
 use super::config::{effective_config, read_config};
 use super::gradle::{parse_gradle, settings_project_name};
 use super::model::{App, BuildSystem};
-use super::pom::{boot_version, is_boot_app, parse_pom};
+use super::pom::{boot_version, parse_pom};
 use super::sources::{find_main_class, main_from_start_class};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -98,14 +98,14 @@ fn build_app(
     directory: &Path,
     build: BuildSystem,
     pom: Option<&super::pom::PomInfo>,
+    inherited: &BTreeMap<String, String>,
     gradle: Option<&super::gradle::GradleInfo>,
     gradle_name: &str,
 ) -> Option<App> {
     let (name, packaging, version, dependencies, main_class) = match build {
         BuildSystem::Maven => {
             let info = pom?;
-            let boot = is_boot_app(info);
-            if !boot && !has_source_dirs(directory) {
+            if info.packaging == "pom" {
                 return None;
             }
             let mut main = find_main_class(directory);
@@ -113,9 +113,9 @@ fn build_app(
             if !start.is_empty() && main.as_ref().is_none_or(|found| found.class != start) {
                 main = main_from_start_class(directory, start).or(main);
             }
-            if !boot && main.is_none() {
-                return None;
-            }
+            // A runnable Spring Boot module needs a main class; library modules and
+            // aggregator POMs with the plugin in pluginManagement are not services.
+            let main = main?;
             let dependencies = info
                 .dependencies
                 .iter()
@@ -124,11 +124,11 @@ fn build_app(
                 .take(64)
                 .collect::<Vec<_>>();
             (
-                info.display_name(directory),
+                info.display_name(directory, inherited),
                 info.packaging.clone(),
-                boot_version(info),
+                boot_version(info, inherited),
                 dependencies,
-                main,
+                Some(main),
             )
         }
         BuildSystem::Gradle => {
@@ -136,10 +136,7 @@ fn build_app(
             if !info.plugin && !info.dependency && !has_source_dirs(directory) {
                 return None;
             }
-            let main = find_main_class(directory);
-            if !info.plugin && !info.dependency && main.is_none() {
-                return None;
-            }
+            let main = find_main_class(directory)?;
             let name = if gradle_name.is_empty() {
                 directory
                     .file_name()
@@ -154,7 +151,7 @@ fn build_app(
                 "jar".to_owned(),
                 info.version.clone(),
                 Vec::new(),
-                main,
+                Some(main),
             )
         }
     };
@@ -179,6 +176,30 @@ fn build_app(
         dependencies,
         config,
     })
+}
+
+/// Properties inherited from ancestor POMs (for example `revision` and `spring.boot.version`).
+fn inherited_properties(directory: &Path, root: &Path) -> BTreeMap<String, String> {
+    let mut properties = BTreeMap::new();
+    let mut current = directory.parent().map(Path::to_path_buf);
+    for _ in 0..6 {
+        let Some(dir) = current else {
+            break;
+        };
+        let path = dir.join("pom.xml");
+        if path.is_file()
+            && let Some(info) = parse_pom(&read_text(&path, MAX_TEXT_FILE))
+        {
+            for (key, value) in info.properties {
+                properties.entry(key).or_insert(value);
+            }
+        }
+        if dir == root {
+            break;
+        }
+        current = dir.parent().map(Path::to_path_buf);
+    }
+    properties
 }
 
 pub fn discover_apps(roots: &[PathBuf]) -> Vec<App> {
@@ -259,12 +280,21 @@ pub fn discover_apps(roots: &[PathBuf]) -> Vec<App> {
                 };
                 let mut found = None;
                 if let Some(info) = pom.as_ref() {
-                    found = build_app(&dir, BuildSystem::Maven, Some(info), None, "");
+                    let inherited = inherited_properties(&dir, &root);
+                    found = build_app(&dir, BuildSystem::Maven, Some(info), &inherited, None, "");
                 }
                 if found.is_none()
                     && let Some(info) = gradle.as_ref()
                 {
-                    found = build_app(&dir, BuildSystem::Gradle, None, Some(info), &gradle_name);
+                    let inherited = BTreeMap::new();
+                    found = build_app(
+                        &dir,
+                        BuildSystem::Gradle,
+                        None,
+                        &inherited,
+                        Some(info),
+                        &gradle_name,
+                    );
                 }
                 if let Some(mut app) = found
                     && !apps.iter().any(|existing| existing.path == app.path)

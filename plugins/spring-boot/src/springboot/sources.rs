@@ -15,6 +15,8 @@ static PACKAGE: LazyLock<Regex> =
 static DECLARATION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?:public\s+)?(?:final\s+|open\s+)?(?:class|object)\s+(\w+)").unwrap()
 });
+static RUN_ENTRY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[A-Za-z_][A-Za-z0-9_]*\s*\.\s*run\s*\(").unwrap());
 
 pub(super) fn find_main_class(app_dir: &Path) -> Option<MainClass> {
     let mut candidates: Vec<(i32, MainClass)> = Vec::new();
@@ -102,9 +104,10 @@ fn scan_sources(
             return;
         }
         let text = read_source(&path);
-        let annotated =
-            text.contains("@SpringBootApplication") || text.contains("@EnableAutoConfiguration");
-        let runs = text.contains("SpringApplication.run");
+        let annotated = text.contains("@SpringBootApplication")
+            || text.contains("@EnableAutoConfiguration")
+            || text.contains("@BladeCloudApplication");
+        let runs = RUN_ENTRY.is_match(&text);
         if !annotated && !runs {
             continue;
         }
@@ -120,10 +123,16 @@ fn scan_sources(
             .position(|line| {
                 line.contains("@SpringBootApplication")
                     || line.contains("@EnableAutoConfiguration")
-                    || line.contains("SpringApplication.run")
+                    || line.contains("@BladeCloudApplication")
+                    || RUN_ENTRY.is_match(line)
             })
             .map(|index| index + 1);
-        let score = i32::from(text.contains("@SpringBootApplication")) * 2 + i32::from(runs) * 2;
+        let annotated_score = i32::from(text.contains("@SpringBootApplication")) * 2
+            + i32::from(
+                text.contains("@EnableAutoConfiguration")
+                    || text.contains("@BladeCloudApplication"),
+            ) * 2;
+        let score = annotated_score + i32::from(runs) * 2;
         candidates.push((
             score,
             MainClass {
