@@ -38,6 +38,67 @@ const KNOWN_TYPES: [&str; 3] = ["maven-project", "gradle-project", "gradle-proje
 const MAX_CATEGORIES: usize = 40;
 const MAX_DEPENDENCIES: usize = 100;
 
+/// Build choices offered when metadata has not been loaded yet.
+pub fn type_choices(metadata: Option<&Metadata>) -> Vec<Choice> {
+    if let Some(metadata) = metadata
+        && !metadata.types.is_empty()
+    {
+        return metadata.types.clone();
+    }
+    vec![
+        Choice {
+            id: "maven-project".to_owned(),
+            name: "Maven".to_owned(),
+        },
+        Choice {
+            id: "gradle-project".to_owned(),
+            name: "Gradle - Groovy".to_owned(),
+        },
+        Choice {
+            id: "gradle-project-kotlin".to_owned(),
+            name: "Gradle - Kotlin".to_owned(),
+        },
+    ]
+}
+
+/// Java choices from metadata, always containing the current form value.
+pub fn java_choices(metadata: Option<&Metadata>, current: &str) -> Vec<Choice> {
+    if let Some(metadata) = metadata
+        && !metadata.java_versions.is_empty()
+    {
+        let mut choices = metadata.java_versions.clone();
+        if !choices.iter().any(|choice| choice.id == current) {
+            choices.push(Choice {
+                id: current.to_owned(),
+                name: current.to_owned(),
+            });
+        }
+        return choices;
+    }
+    ["17", "21", "25"]
+        .iter()
+        .map(|version| Choice {
+            id: (*version).to_owned(),
+            name: (*version).to_owned(),
+        })
+        .collect()
+}
+
+pub fn packaging_choices(metadata: Option<&Metadata>) -> Vec<Choice> {
+    if let Some(metadata) = metadata
+        && !metadata.packagings.is_empty()
+    {
+        return metadata.packagings.clone();
+    }
+    ["jar", "war"]
+        .iter()
+        .map(|value| Choice {
+            id: (*value).to_owned(),
+            name: (*value).to_owned(),
+        })
+        .collect()
+}
+
 pub fn parse_metadata(value: &Value) -> Metadata {
     let section = |key: &str| -> (String, Vec<Choice>) {
         let Some(node) = value.get(key) else {

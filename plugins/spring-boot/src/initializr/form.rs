@@ -83,7 +83,9 @@ impl Form {
             parent_folder: String::new(),
             open_new_window: true,
         };
-        form.ensure_parent(workspace);
+        if let Some(workspace) = workspace {
+            form.parent_folder = workspace.to_string_lossy().into_owned();
+        }
         form
     }
 

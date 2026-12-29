@@ -11,4 +11,7 @@ pub use form::{
     DEFAULT_SERVER, Form, InitError, download_url, explore_url, normalize_server_url,
     request_params,
 };
-pub use metadata::{Category, Choice, Dependency, Metadata, fetch_metadata, parse_metadata};
+pub use metadata::{
+    Category, Choice, Dependency, Metadata, fetch_metadata, java_choices, packaging_choices,
+    parse_metadata, type_choices,
+};

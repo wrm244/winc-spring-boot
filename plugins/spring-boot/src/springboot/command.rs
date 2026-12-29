@@ -147,7 +147,10 @@ fn command_base(app: &App, settings: &Settings, kind: CommandKind) -> CommandBas
                     from_wrapper: true,
                 };
             }
-            simple_base(app_dir, "mvn", "mvn")
+            let mut base = simple_base(app_dir, "mvn", "mvn");
+            base.prefix_args.insert(0, "-ntp".to_owned());
+            base.prefix_args.insert(0, "-B".to_owned());
+            base
         }
         BuildSystem::Gradle => {
             let custom = settings.gradle_command.trim();
