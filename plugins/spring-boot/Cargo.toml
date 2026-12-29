@@ -21,7 +21,7 @@ regex = "1"
 roxmltree = "0.21"
 serde_json = "1"
 shlex = "1"
-ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }
+ureq = { version = "2", default-features = false, features = ["tls", "gzip", "json"] }
 url = "2"
 winc-plugin = { git = "https://github.com/DEEIX-AI/winc-plugins", rev = "8f4bb0c97e8c9b24ec8dae6976051a9515facfca" }
 zip = { version = "2", default-features = false, features = ["deflate"] }
