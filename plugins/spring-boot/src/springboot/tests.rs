@@ -149,6 +149,27 @@ fn ignores_non_boot_projects_and_detects_gradle_subprojects() {
         ":web:bootRun".to_owned(),
         "--args=--spring.profiles.active=dev --server.port=8081".to_owned()
     ]));
+
+    let gradle_vm = launch_spec_with_vm(
+        app,
+        &Settings::default(),
+        &["dev".to_owned()],
+        &["--server.port=8082".to_owned()],
+        &["-Xmx512m".to_owned(), "-Ddemo=1".to_owned()],
+        CommandKind::Run,
+        Platform::Unix,
+    );
+    assert_eq!(
+        gradle_vm.env.get("JAVA_TOOL_OPTIONS").map(String::as_str),
+        Some("-Xmx512m -Ddemo=1")
+    );
+    assert!(
+        !gradle_vm
+            .argv
+            .iter()
+            .any(|arg| arg.starts_with("--jvm-args")),
+        "Gradle bootRun rejects --jvm-args"
+    );
 }
 
 #[test]

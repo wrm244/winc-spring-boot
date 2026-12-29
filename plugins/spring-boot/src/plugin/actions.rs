@@ -3,9 +3,7 @@
 use crate::host;
 use crate::plugin::state::{ExitInfo, Phase, ProcessState, State};
 use crate::plugin::{dashboard_updates, lock, render_page, watcher};
-use crate::springboot::{
-    CommandKind, Platform, effective_config, launch_spec, prepare_run_options,
-};
+use crate::springboot::{CommandKind, Platform, effective_config, launch_spec};
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -154,14 +152,41 @@ fn build_like(host: &Host, shared: &Arc<Mutex<State>>, context: &Value, kind: Co
     }
 }
 
-/// Start an app with its stored run options in a visible terminal.
+/// Start an app with its active run configuration in a visible terminal.
 pub fn start_app(
     host: &Host,
     shared: &Arc<Mutex<State>>,
     app_id: &str,
     show: bool,
 ) -> Result<(), String> {
-    let (app, settings, profiles, args) = {
+    start_with_config(host, shared, app_id, None, show)
+}
+
+/// Start an app using a specific run configuration.
+pub fn start_config(
+    host: &Host,
+    shared: &Arc<Mutex<State>>,
+    config_id: &str,
+    show: bool,
+) -> Result<(), String> {
+    let app_id = {
+        let state = lock(shared);
+        state
+            .config(config_id)
+            .map(|config| config.service_id.clone())
+            .ok_or_else(|| host.tr("config.error.missing").to_owned())?
+    };
+    start_with_config(host, shared, &app_id, Some(config_id), show)
+}
+
+fn start_with_config(
+    host: &Host,
+    shared: &Arc<Mutex<State>>,
+    app_id: &str,
+    config_id: Option<&str>,
+    show: bool,
+) -> Result<(), String> {
+    let (app, settings, profiles, args, vm, config_name, jre) = {
         let state = lock(shared);
         let Some(app) = state.app(app_id).cloned() else {
             return Err(host.tr("actions.app_missing").to_owned());
@@ -171,34 +196,69 @@ pub fn start_app(
                 .messages()
                 .format("actions.already_running", &[("name", &app.name)]));
         }
-        let options = state.run_options(app_id);
-        let (profiles, args) = prepare_run_options(
+        let config = config_id
+            .and_then(|id| state.config(id))
+            .filter(|config| config.service_id == app_id)
+            .or_else(|| {
+                state
+                    .active_config_id(app_id)
+                    .and_then(|id| state.config(&id))
+            });
+        let options = config
+            .map(|config| config.options.clone())
+            .unwrap_or_else(|| state.run_options(app_id));
+        let config_name = config
+            .map(|config| config.display_name(&app.name).to_owned())
+            .unwrap_or_else(|| app.name.clone());
+        let (profiles, args, vm) = crate::springboot::prepare_run_options_with_vm(
             &state.settings,
             &options.selected_profiles,
             &options.extra_profiles,
             &options.args,
+            &options.vm_options,
         )
         .map_err(|error| error.message(host.messages()))?;
-        (app, state.settings.clone(), profiles, args)
+        (
+            app,
+            state.settings.clone(),
+            profiles,
+            args,
+            vm,
+            config_name,
+            options.jre,
+        )
     };
-    let spec = launch_spec(
+    let spec = crate::springboot::launch_spec_with_vm(
         &app,
         &settings,
         &profiles,
         &args,
+        &vm,
         CommandKind::Run,
         Platform::current(),
     );
     let title = host
         .messages()
-        .format("terminal.run_title", &[("name", &app.name)]);
-    let terminal_id = host::open_terminal(
-        host, &spec.argv, &spec.cwd, &spec.env, &title, show, true,
-    )
-    .map_err(|detail| {
-        host.messages()
-            .format("actions.error.terminal", &[("detail", &detail)])
-    })?;
+        .format("terminal.run_title", &[("name", &config_name)]);
+    let mut env = spec.env.clone();
+    if !jre.trim().is_empty() {
+        let jdk = std::path::Path::new(jre.trim());
+        env.insert("JAVA_HOME".to_owned(), jdk.to_string_lossy().to_string());
+        if let Some(existing) = env
+            .get("PATH")
+            .cloned()
+            .or_else(|| std::env::var("PATH").ok())
+        {
+            let sep = if cfg!(windows) { ';' } else { ':' };
+            let bin_dir = jdk.join("bin").to_string_lossy().to_string();
+            env.insert("PATH".to_owned(), format!("{bin_dir}{sep}{existing}"));
+        }
+    }
+    let terminal_id = host::open_terminal(host, &spec.argv, &spec.cwd, &env, &title, show, true)
+        .map_err(|detail| {
+            host.messages()
+                .format("actions.error.terminal", &[("detail", &detail)])
+        })?;
     let effective = effective_config(&app.config_data, &profiles, &args);
     let stop_flag = Arc::new(AtomicBool::new(false));
     let generation = {

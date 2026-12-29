@@ -76,12 +76,55 @@ pub fn parse_args_text(text: &str) -> Result<Vec<String>, OptionError> {
     Ok(result)
 }
 
+pub fn parse_vm_options_text(text: &str) -> Result<Vec<String>, OptionError> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(Vec::new());
+    }
+    let tokens = shlex::split(text).ok_or_else(|| OptionError::InvalidQuoting(text.to_owned()))?;
+    if tokens.len() > 64 {
+        return Err(OptionError::TooManyArguments);
+    }
+    let mut result = Vec::new();
+    for token in tokens {
+        if token.len() > 512 || !token.starts_with('-') {
+            return Err(OptionError::ArgumentPrefix(token));
+        }
+        let body = token.trim_start_matches('-');
+        let (key, sep, value) = body
+            .split_once('=')
+            .map(|(key, value)| (key, true, value))
+            .unwrap_or((body, false, ""));
+        if !ARG_NAME.is_match(key) {
+            return Err(OptionError::ArgumentName(token));
+        }
+        if sep && !ARG_VALUE.is_match(value) {
+            return Err(OptionError::ArgumentValue(token));
+        }
+        result.push(token);
+    }
+    Ok(result)
+}
+
 pub fn prepare_run_options(
     settings: &Settings,
     selected_profiles: &[String],
     extra_profiles: &str,
     args_text: &str,
 ) -> Result<(Vec<String>, Vec<String>), OptionError> {
+    prepare_run_options_with_vm(settings, selected_profiles, extra_profiles, args_text, "")
+        .map(|(p, a, _)| (p, a))
+}
+
+type PreparedRunOptions = (Vec<String>, Vec<String>, Vec<String>);
+
+pub fn prepare_run_options_with_vm(
+    settings: &Settings,
+    selected_profiles: &[String],
+    extra_profiles: &str,
+    args_text: &str,
+    vm_text: &str,
+) -> Result<PreparedRunOptions, OptionError> {
     let mut candidates = selected_profiles.to_vec();
     candidates.push(extra_profiles.to_owned());
     let mut profiles = parse_profile_names(candidates)?;
@@ -92,7 +135,8 @@ pub fn prepare_run_options(
     if args.is_empty() {
         args = parse_args_text(&settings.default_args)?;
     }
-    Ok((profiles, args))
+    let vm = parse_vm_options_text(vm_text)?;
+    Ok((profiles, args, vm))
 }
 
 pub fn preview_command(
@@ -103,9 +147,43 @@ pub fn preview_command(
     args_text: &str,
     platform: Platform,
 ) -> Result<String, OptionError> {
-    let (profiles, args) =
-        prepare_run_options(settings, selected_profiles, extra_profiles, args_text)?;
-    Ok(launch_spec(app, settings, &profiles, &args, CommandKind::Run, platform).display)
+    preview_command_with_vm(
+        app,
+        settings,
+        selected_profiles,
+        extra_profiles,
+        args_text,
+        "",
+        platform,
+    )
+}
+
+pub fn preview_command_with_vm(
+    app: &App,
+    settings: &Settings,
+    selected_profiles: &[String],
+    extra_profiles: &str,
+    args_text: &str,
+    vm_text: &str,
+    platform: Platform,
+) -> Result<String, OptionError> {
+    let (profiles, args, vm) = prepare_run_options_with_vm(
+        settings,
+        selected_profiles,
+        extra_profiles,
+        args_text,
+        vm_text,
+    )?;
+    Ok(launch_spec_with_vm(
+        app,
+        settings,
+        &profiles,
+        &args,
+        &vm,
+        CommandKind::Run,
+        platform,
+    )
+    .display)
 }
 
 struct CommandBase {
@@ -218,14 +296,21 @@ fn gradle_task(cwd: &Path, app_dir: &Path, task: &str) -> String {
     }
 }
 
-pub(super) fn build_args_for_run(
+pub(super) fn build_args_for_run_with_vm(
     app: &App,
     profiles: &[String],
     app_args: &[String],
+    vm_options: &[String],
 ) -> Vec<String> {
     match app.build {
         BuildSystem::Maven => {
             let mut extra = Vec::new();
+            if !vm_options.is_empty() {
+                extra.push(format!(
+                    "-Dspring-boot.run.jvmArguments={}",
+                    vm_options.join(" ")
+                ));
+            }
             if !profiles.is_empty() {
                 extra.push(format!("-Dspring-boot.run.profiles={}", profiles.join(",")));
             }
@@ -238,15 +323,19 @@ pub(super) fn build_args_for_run(
             extra
         }
         BuildSystem::Gradle => {
-            if profiles.is_empty() && app_args.is_empty() {
+            if profiles.is_empty() && app_args.is_empty() && vm_options.is_empty() {
                 return Vec::new();
             }
-            let mut parts = Vec::new();
+            let mut args = Vec::new();
             if !profiles.is_empty() {
-                parts.push(format!("--spring.profiles.active={}", profiles.join(",")));
+                args.push(format!("--spring.profiles.active={}", profiles.join(",")));
             }
-            parts.extend(app_args.iter().cloned());
-            vec![format!("--args={}", parts.join(" "))]
+            args.extend(app_args.iter().cloned());
+            let mut extra = Vec::new();
+            if !args.is_empty() {
+                extra.push(format!("--args={}", args.join(" ")));
+            }
+            extra
         }
     }
 }
@@ -256,6 +345,18 @@ pub fn launch_spec(
     settings: &Settings,
     profiles: &[String],
     app_args: &[String],
+    kind: CommandKind,
+    platform: Platform,
+) -> LaunchSpec {
+    launch_spec_with_vm(app, settings, profiles, app_args, &[], kind, platform)
+}
+
+pub fn launch_spec_with_vm(
+    app: &App,
+    settings: &Settings,
+    profiles: &[String],
+    app_args: &[String],
+    vm_options: &[String],
     kind: CommandKind,
     platform: Platform,
 ) -> LaunchSpec {
@@ -299,7 +400,9 @@ pub fn launch_spec(
                     args.push(gradle_task(&base.cwd, &app.path, "bootRun"));
                 }
             }
-            args.extend(build_args_for_run(app, profiles, app_args));
+            args.extend(build_args_for_run_with_vm(
+                app, profiles, app_args, vm_options,
+            ));
         }
     }
     let display = std::iter::once(base.display_program.clone())
@@ -307,10 +410,15 @@ pub fn launch_spec(
         .map(|part| quote_arg(&part))
         .collect::<Vec<_>>()
         .join(" ");
-    let (argv, env) = match platform {
+    let (argv, mut env) = match platform {
         Platform::Windows => windows_plan(&base.program, &args),
         Platform::Unix => unix_plan(app, &base, &args),
     };
+    // Gradle's `bootRun` has no `--jvm-args` CLI flag; JAVA_TOOL_OPTIONS is read by
+    // the forked JVM (Gradle's JavaExec forks a child JVM for the application).
+    if app.build == BuildSystem::Gradle && kind == CommandKind::Run && !vm_options.is_empty() {
+        env.insert("JAVA_TOOL_OPTIONS".to_owned(), vm_options.join(" "));
+    }
     LaunchSpec {
         argv,
         env,
