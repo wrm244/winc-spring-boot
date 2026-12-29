@@ -1,6 +1,7 @@
 //! Winc code plugin entry point: dispatch notifications and requests to page modules.
 
 mod actions;
+mod config_page;
 mod dashboard;
 mod docs;
 mod initializr_page;
@@ -55,6 +56,7 @@ pub fn render_page(host: &Host, shared: &Arc<Mutex<State>>, page: &str) {
         let messages = host.messages();
         match page {
             "dashboard" => ui::dashboard::render(&state, messages),
+            "runconfig" => ui::runconfig::render(&state, messages),
             "runtime" => ui::runtime::render(&state, messages),
             "initializr" => ui::initializr::render(&state, messages),
             _ => return,
@@ -76,18 +78,21 @@ pub fn update_node(host: &Host, shared: &Arc<Mutex<State>>, page: &str, id: &str
 
 /// Send the dynamic dashboard node replacements after process state changes.
 pub fn dashboard_updates(host: &Host, shared: &Arc<Mutex<State>>) {
-    let updates = {
+    {
         let state = lock(shared);
-        if !state.page_open("dashboard") {
-            return;
+        if state.page_open("dashboard") {
+            let updates = ui::dashboard::updates(&state, host.messages());
+            drop(state);
+            for (id, node) in updates {
+                host.notify(
+                    "winc/update",
+                    json!({ "page": "dashboard", "id": id, "node": node }),
+                );
+            }
         }
-        ui::dashboard::updates(&state, host.messages())
-    };
-    for (id, node) in updates {
-        host.notify(
-            "winc/update",
-            json!({ "page": "dashboard", "id": id, "node": node }),
-        );
+    }
+    if lock(shared).page_open("runconfig") {
+        config_page::render_all_tabs(host, shared);
     }
 }
 
@@ -122,6 +127,7 @@ impl Plugin {
             state.set_settings(params.get("settings").unwrap_or(&Value::Null))
         };
         render_page(host, &self.state, "dashboard");
+        config_page::render_all_tabs(host, &self.state);
         render_page(host, &self.state, "runtime");
         if initializr_changed {
             let should_fetch = {
@@ -149,6 +155,7 @@ impl Plugin {
             state.set_workspace(workspace, folders);
         }
         render_page(host, &self.state, "dashboard");
+        config_page::render_all_tabs(host, &self.state);
         render_page(host, &self.state, "runtime");
         render_page(host, &self.state, "initializr");
     }
@@ -170,6 +177,7 @@ impl Plugin {
             state.set_folders(folders);
         }
         render_page(host, &self.state, "dashboard");
+        config_page::render_all_tabs(host, &self.state);
         render_page(host, &self.state, "runtime");
     }
 
@@ -179,6 +187,7 @@ impl Plugin {
             state.scan();
         }
         render_page(host, &self.state, "dashboard");
+        config_page::render_all_tabs(host, &self.state);
         render_page(host, &self.state, "runtime");
     }
 
@@ -186,11 +195,22 @@ impl Plugin {
         let Some(page) = params.get("page").and_then(Value::as_str) else {
             return;
         };
+        if page == "runconfig"
+            && let Some(tab) = params.get("tab").and_then(Value::as_u64)
+        {
+            config_page::on_page_opened(
+                host,
+                &self.state,
+                tab,
+                params.get("path").and_then(Value::as_str),
+            );
+            return;
+        }
         if let Some(tab) = params.get("tab").and_then(Value::as_u64) {
             lock(&self.state).record_page_opened(page, tab);
         }
         match page {
-            "dashboard" | "runtime" => render_page(host, &self.state, page),
+            "dashboard" | "runconfig" | "runtime" => render_page(host, &self.state, page),
             "initializr" => initializr_page::on_opened(host, &self.state),
             _ => {}
         }
@@ -207,8 +227,13 @@ impl Plugin {
             .get("page")
             .and_then(Value::as_str)
             .unwrap_or_default();
+        let id = params.get("id").and_then(Value::as_str).unwrap_or_default();
         match page {
+            "dashboard" if id.starts_with("cfg-") => {
+                config_page::handle(host, &self.state, method, params);
+            }
             "dashboard" => dashboard::handle(host, &self.state, method, params),
+            "runconfig" => config_page::handle(host, &self.state, method, params),
             "runtime" => runtime_page::handle(host, &self.state, method, params),
             "initializr" => initializr_page::handle(host, &self.state, method, params),
             _ => {}

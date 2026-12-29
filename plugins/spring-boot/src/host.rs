@@ -63,6 +63,22 @@ pub fn open_url(host: &Host, url: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Opens a `.springrun` descriptor so Winc displays this plugin's file-backed page
+/// in the editor area (`view` intentionally omitted so `Opens::text` stays false).
+pub fn open_config_tab_file(host: &Host, path: &Path) {
+    let path = path.to_string_lossy();
+    if !path.is_empty() && path.len() <= 4000 {
+        host.notify("winc/openFile", json!({ "path": path }));
+    }
+}
+
+pub fn set_page_title(host: &Host, page: &str, tab: u64, title: &str) {
+    host.notify(
+        "winc/setTitle",
+        json!({ "page": page, "tab": tab, "title": crate::ui::clip(title, 120) }),
+    );
+}
+
 /// Open a file in the Winc editor, optionally moving to a 1-based line.
 pub fn open_file(host: &Host, path: &Path, line: Option<usize>) {
     let path = path.to_string_lossy();
@@ -168,6 +184,17 @@ pub fn open_terminal(
         .get("id")
         .and_then(Value::as_u64)
         .ok_or_else(|| "Winc did not return a terminal id".to_owned())
+}
+
+/// Bring an existing plugin terminal tab to the front.
+pub fn show_terminal(host: &Host, terminal_id: u64) -> Result<(), String> {
+    call(
+        host,
+        "winc/showTerminal",
+        json!({ "id": terminal_id }),
+        Duration::from_secs(5),
+    )
+    .map(|_| ())
 }
 
 pub fn kill_terminal(host: &Host, terminal_id: u64) -> Result<(), String> {

@@ -21,8 +21,9 @@ pub fn handle(host: &Host, shared: &Arc<Mutex<State>>, method: &str, params: &Va
                 state.apps.get(index as usize).map(|app| app.id.clone())
             };
             if let Some(app_id) = app_id {
-                lock(shared).selected_app = Some(app_id);
+                lock(shared).select_app(&app_id);
                 render_page(host, shared, "dashboard");
+                render_page(host, shared, "runconfig");
                 render_page(host, shared, "runtime");
             }
         }

@@ -5,16 +5,35 @@
   "license": "MIT",
   "id": "spring.boot",
   "name": "%plugin.name%",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "winc": ">=0.4.0",
   "description": "%plugin.description%",
-  "categories": ["languages", "snippets", "tools"],
+  "categories": [
+    "languages",
+    "snippets",
+    "tools"
+  ],
   "permissions": [
-    { "kind": "process", "command": "${plugin:dir}/.winc-bin/winc-spring-boot" },
-    { "kind": "process", "command": "${plugin:dir}/.winc-bin/winc-spring-boot.exe" },
-    { "kind": "process", "command": "sh" },
-    { "kind": "process", "command": "powershell" },
-    { "kind": "file", "scope": "all" }
+    {
+      "kind": "process",
+      "command": "${plugin:dir}/.winc-bin/winc-spring-boot"
+    },
+    {
+      "kind": "process",
+      "command": "${plugin:dir}/.winc-bin/winc-spring-boot.exe"
+    },
+    {
+      "kind": "process",
+      "command": "sh"
+    },
+    {
+      "kind": "process",
+      "command": "powershell"
+    },
+    {
+      "kind": "file",
+      "scope": "all"
+    }
   ],
   "main": {
     "command": {
@@ -22,8 +41,14 @@
       "linux": "${plugin:dir}/.winc-bin/winc-spring-boot",
       "windows": "${plugin:dir}/.winc-bin/winc-spring-boot.exe"
     },
-    "files": ["THIRD_PARTY_NOTICES.md"],
-    "platforms": ["macos", "linux", "windows"],
+    "files": [
+      "THIRD_PARTY_NOTICES.md"
+    ],
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
     "binaries": {
       "macos-arm64": {
         "url": "https://github.com/wrm244/winc-spring-boot/releases/download/v0.1.0/spring-boot-macos-arm64.zip",
@@ -56,7 +81,10 @@
         "size": 2294170
       }
     },
-    "documents": ["properties", "yaml"],
+    "documents": [
+      "properties",
+      "yaml"
+    ],
     "documentPatterns": [
       "application*.properties",
       "application*.yml",
@@ -66,8 +94,13 @@
       "bootstrap*.yaml"
     ],
     "completion": {
-      "languages": ["properties", "yaml"],
-      "triggerCharacters": ["."]
+      "languages": [
+        "properties",
+        "yaml"
+      ],
+      "triggerCharacters": [
+        "."
+      ]
     }
   },
   "contributes": {
@@ -131,13 +164,21 @@
       {
         "id": "dashboard",
         "title": "%page.dashboard.title%",
-        "icon": "icons/spring-boot.svg",
-        "where": "sidebar"
+        "icon": "winc:layers",
+        "where": "panel"
       },
       {
         "id": "runtime",
         "title": "%page.runtime.title%",
         "icon": "winc:server"
+      },
+      {
+        "id": "runconfig",
+        "title": "%page.runconfig.title%",
+        "icon": "winc:configure",
+        "opens": [
+          "*.springrun"
+        ]
       },
       {
         "id": "initializr",
@@ -151,83 +192,217 @@
         "where": "toolbar",
         "title": "%button.run.title%",
         "icon": "winc:run",
-        "when": { "projectFiles": ["pom.xml", "*/pom.xml", "*/*/pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"] }
+        "when": {
+          "projectFiles": [
+            "pom.xml",
+            "*/pom.xml",
+            "*/*/pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts"
+          ]
+        }
+      },
+      {
+        "command": "page:spring.boot.runconfig",
+        "where": "toolbar",
+        "title": "%button.runconfig.title%",
+        "icon": "winc:configure",
+        "when": {
+          "projectFiles": [
+            "pom.xml",
+            "*/pom.xml",
+            "*/*/pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts"
+          ]
+        }
       },
       {
         "command": "page:spring.boot.dashboard",
         "where": "toolbar",
         "title": "%button.dashboard.title%",
-        "icon": "icons/spring-boot.svg",
-        "when": { "projectFiles": ["pom.xml", "*/pom.xml", "*/*/pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"] }
+        "icon": "winc:layers",
+        "when": {
+          "projectFiles": [
+            "pom.xml",
+            "*/pom.xml",
+            "*/*/pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts"
+          ]
+        }
       },
       {
         "command": "page:spring.boot.runtime",
         "where": "toolbar",
         "title": "%button.runtime.title%",
         "icon": "winc:server",
-        "when": { "projectFiles": ["pom.xml", "*/pom.xml", "*/*/pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"] }
+        "when": {
+          "projectFiles": [
+            "pom.xml",
+            "*/pom.xml",
+            "*/*/pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts"
+          ]
+        }
       },
       {
         "command": "page:spring.boot.dashboard",
         "where": "sidebar",
         "title": "%button.dashboard.title%",
-        "icon": "icons/spring-boot.svg",
-        "when": { "projectFiles": ["pom.xml", "*/pom.xml", "*/*/pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"] }
+        "icon": "winc:layers",
+        "when": {
+          "projectFiles": [
+            "pom.xml",
+            "*/pom.xml",
+            "*/*/pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts"
+          ]
+        }
       }
     ],
     "menus": [
       {
         "command": "main:spring.boot.run",
-        "where": ["folder"],
+        "where": [
+          "folder"
+        ],
         "title": "%menu.run%",
         "icon": "winc:run",
-        "when": { "projectFiles": ["pom.xml", "*/pom.xml", "*/*/pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"] }
+        "when": {
+          "projectFiles": [
+            "pom.xml",
+            "*/pom.xml",
+            "*/*/pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts"
+          ]
+        }
       },
       {
         "command": "main:spring.boot.stop",
-        "where": ["folder"],
+        "where": [
+          "folder"
+        ],
         "title": "%menu.stop%",
         "icon": "winc:stop",
-        "when": { "projectFiles": ["pom.xml", "*/pom.xml", "*/*/pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"] }
+        "when": {
+          "projectFiles": [
+            "pom.xml",
+            "*/pom.xml",
+            "*/*/pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts"
+          ]
+        }
       },
       {
         "command": "main:spring.boot.restart",
-        "where": ["folder"],
+        "where": [
+          "folder"
+        ],
         "title": "%menu.restart%",
         "icon": "winc:restart",
-        "when": { "projectFiles": ["pom.xml", "*/pom.xml", "*/*/pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"] }
+        "when": {
+          "projectFiles": [
+            "pom.xml",
+            "*/pom.xml",
+            "*/*/pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts"
+          ]
+        }
       },
       {
         "command": "main:spring.boot.build",
-        "where": ["folder"],
+        "where": [
+          "folder"
+        ],
         "title": "%menu.build%",
         "icon": "winc:build",
-        "when": { "projectFiles": ["pom.xml", "*/pom.xml", "*/*/pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"] }
+        "when": {
+          "projectFiles": [
+            "pom.xml",
+            "*/pom.xml",
+            "*/*/pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts"
+          ]
+        }
       },
       {
         "command": "main:spring.boot.test",
-        "where": ["folder"],
+        "where": [
+          "folder"
+        ],
         "title": "%menu.test%",
         "icon": "winc:test",
-        "when": { "projectFiles": ["pom.xml", "*/pom.xml", "*/*/pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"] }
+        "when": {
+          "projectFiles": [
+            "pom.xml",
+            "*/pom.xml",
+            "*/*/pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts"
+          ]
+        }
       },
       {
         "command": "page:spring.boot.runtime",
-        "where": ["folder", "project"],
+        "where": [
+          "folder",
+          "project"
+        ],
         "title": "%menu.open_runtime%",
         "icon": "winc:server"
       },
       {
         "command": "page:spring.boot.initializr",
-        "where": ["folder", "project"],
+        "where": [
+          "folder",
+          "project"
+        ],
         "title": "%menu.new_project%",
         "icon": "winc:generate"
       },
       {
         "command": "page:spring.boot.dashboard",
-        "where": ["project"],
+        "where": [
+          "project"
+        ],
         "title": "%menu.open_dashboard%",
         "icon": "winc:layers"
+      },
+      {
+        "command": "page:spring.boot.runconfig",
+        "where": [
+          "folder",
+          "project"
+        ],
+        "title": "%menu.open_config%",
+        "icon": "winc:configure"
       }
     ],
     "fileIcons": [
@@ -244,10 +419,22 @@
       }
     ],
     "snippets": [
-      { "language": "properties", "path": "snippets/properties.json" },
-      { "language": "yaml", "path": "snippets/yaml.json" },
-      { "language": "java", "path": "snippets/java.json" },
-      { "language": "kotlin", "path": "snippets/kotlin.json" }
+      {
+        "language": "properties",
+        "path": "snippets/properties.json"
+      },
+      {
+        "language": "yaml",
+        "path": "snippets/yaml.json"
+      },
+      {
+        "language": "java",
+        "path": "snippets/java.json"
+      },
+      {
+        "language": "kotlin",
+        "path": "snippets/kotlin.json"
+      }
     ]
   }
 }

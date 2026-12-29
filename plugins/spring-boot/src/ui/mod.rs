@@ -2,6 +2,7 @@
 
 pub mod dashboard;
 pub mod initializr;
+pub mod runconfig;
 pub mod runtime;
 
 use serde_json::{Value, json};
@@ -210,6 +211,15 @@ pub fn row(id: Option<&str>, gap: u32, children: Vec<Value>) -> Value {
 
 pub fn column(id: Option<&str>, gap: u32, children: Vec<Value>) -> Value {
     let mut node = json!({"type": "box", "gap": gap, "children": children});
+    if let Some(id) = id {
+        node["id"] = Value::String(id.to_owned());
+    }
+    node
+}
+
+/// A styled container: `surface` for side lists, `card` for the selected detail or form.
+pub fn panel(id: Option<&str>, style: &str, gap: u32, children: Vec<Value>) -> Value {
+    let mut node = json!({"type": "box", "style": style, "gap": gap, "children": children});
     if let Some(id) = id {
         node["id"] = Value::String(id.to_owned());
     }

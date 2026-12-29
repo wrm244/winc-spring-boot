@@ -1,244 +1,198 @@
-//! The Spring Boot dashboard page: application list, process controls and run options.
+//! The Services list: a compact list of Spring Boot configurations with inline
+//! run/stop buttons. Configuration details live in the Run Configuration page.
 
-use super::{
-    button, clip, code, column, heading, input, muted, row, select_multi, separator, subtle_button,
-    text, tr, tree, tree_item, trf,
-};
-use crate::plugin::state::{Phase, ProcessState, State};
-use crate::springboot::{App, Platform, preview_command};
+use super::{button, heading, muted, panel, row, text, tr, tree, tree_item, trf};
+use crate::plugin::state::{Phase, RunConfiguration, State};
+use crate::springboot::App;
 use serde_json::Value;
 use winc_plugin::Messages;
 
-const PREVIEW_LIMIT: usize = 600;
-const LOG_TAIL_CHARS: usize = 3000;
-
 pub fn render(state: &State, messages: &Messages) -> Vec<Value> {
     let mut nodes = Vec::new();
-    if state.apps.is_empty() {
-        nodes.push(heading(tr(messages, "page.dashboard.title")));
-        nodes.push(muted(tr(messages, "dashboard.empty")));
-        nodes.push(muted(tr(messages, "dashboard.empty.hint")));
-        nodes.push(row(
-            None,
-            4,
-            vec![button(
-                "scan",
-                &tr(messages, "dashboard.scan"),
-                Some("winc:refresh"),
-                false,
-                false,
-            )],
-        ));
-        return nodes;
-    }
+    let count = state.ordered_configs().len();
     nodes.push(row(
-        None,
+        Some("services-toolbar"),
         4,
         vec![
             muted(trf(
                 messages,
-                "dashboard.count",
-                &[("count", &state.apps.len().to_string())],
+                "services.count",
+                &[("count", &count.to_string())],
             )),
-            subtle_button(
+            button(
+                "add-config",
+                &tr(messages, "services.add"),
+                Some("winc:add"),
+                false,
+                state.apps.is_empty(),
+            ),
+            button(
                 "scan",
                 &tr(messages, "dashboard.scan"),
                 Some("winc:refresh"),
                 false,
+                false,
             ),
         ],
     ));
-    nodes.push(apps_tree(state, messages));
-    nodes.push(separator());
-    if let Some(app) = state.selected_app() {
-        nodes.push(app_card(state, app, messages));
-        nodes.push(separator());
-        nodes.push(muted(tr(messages, "dashboard.output")));
-        nodes.push(log_node(state, app));
-        nodes.push(separator());
-        nodes.push(muted(tr(messages, "dashboard.runtime_hint")));
-    } else {
-        nodes.push(muted(tr(messages, "dashboard.select_hint")));
+    if state.apps.is_empty() {
+        nodes.push(heading(tr(messages, "page.dashboard.title")));
+        nodes.push(muted(tr(messages, "dashboard.empty")));
+        nodes.push(muted(tr(messages, "dashboard.empty.hint")));
+        return nodes;
     }
+    nodes.push(panel(
+        Some("services-list"),
+        "surface",
+        2,
+        vec![services_tree(state, messages)],
+    ));
+    let Some(config) = state.selected_configuration() else {
+        nodes.push(muted(tr(messages, "services.select_hint")));
+        return nodes;
+    };
+    let Some(app) = state.app(&config.service_id) else {
+        return nodes;
+    };
+    nodes.push(panel(
+        Some("services-controls"),
+        "card",
+        6,
+        vec![
+            primary_actions_row(app, state, messages),
+            tools_row(app, state, messages),
+            status_line(state, app, messages),
+            muted(tr(messages, "services.double_click_hint")),
+        ],
+    ));
     nodes
 }
 
-fn apps_tree(state: &State, messages: &Messages) -> Value {
-    let items = state
-        .apps
-        .iter()
-        .map(|app| {
-            let brief = phase_brief(state, app, messages);
-            let detail = format!("{} · {brief}", app.build.label());
-            let mut tooltip = app.path.to_string_lossy().into_owned();
-            if !app.boot_version.is_empty() {
-                tooltip.push_str(&format!("\nSpring Boot {}", app.boot_version));
-            }
-            if let Some(main) = &app.main_class {
-                tooltip.push_str(&format!("\n{}", main.class));
-            }
-            tree_item(&app.id, &app.name, &detail, &tooltip)
+pub fn services_tree(state: &State, messages: &Messages) -> Value {
+    let selected = state
+        .selected_configuration()
+        .map(|config| config.id.clone());
+    let items: Vec<Value> = state
+        .ordered_configs()
+        .into_iter()
+        .filter_map(|config| {
+            let app = state.app(&config.service_id)?;
+            Some(config_item(state, config, app, messages))
         })
         .collect();
-    tree("apps", state.selected_app.as_deref(), items)
+    tree("services-tree", selected.as_deref(), items)
 }
 
-fn app_card(state: &State, app: &App, messages: &Messages) -> Value {
-    let active = state.is_active(&app.id);
-    let mut meta = format!("{} · {}", app.build.label(), app.path.to_string_lossy());
-    if !app.boot_version.is_empty() {
-        meta.push_str(&format!(" · Spring Boot {}", app.boot_version));
+fn config_item(state: &State, config: &RunConfiguration, app: &App, messages: &Messages) -> Value {
+    let display = config.display_name(&app.name);
+    let mut detail_parts = Vec::new();
+    detail_parts.push(app.build.label().to_owned());
+    if config.is_default {
+        detail_parts.push(tr(messages, "services.default"));
+    } else {
+        detail_parts.push(tr(messages, "services.custom_badge"));
     }
-    let mut children = vec![
-        heading(clip(&app.name, 120)),
-        muted(meta),
-        status_line(state, app, messages),
-        actions_row1(active, messages),
-        actions_row2(state, app, messages),
-    ];
-    children.push(run_options(state, app, messages));
-    column(Some("app-card"), 6, children)
+    detail_parts.push(phase_brief(state, app, messages));
+    let detail = detail_parts.join(" · ");
+    let mut tooltip = app.path.to_string_lossy().into_owned();
+    if !app.boot_version.is_empty() {
+        tooltip.push_str(&format!("\nSpring Boot {}", app.boot_version));
+    }
+    if let Some(main) = &app.main_class {
+        tooltip.push_str(&format!("\n{}", main.class));
+    }
+    let mut item = tree_item(&config.id, display, &detail, &tooltip);
+    item["icon"] = Value::String("icons/spring-boot.svg".to_owned());
+    item
 }
 
-fn status_line(state: &State, app: &App, messages: &Messages) -> Value {
-    let mut node = text(status_text(state, app, messages));
-    node["id"] = Value::String("status-line".to_owned());
-    node
-}
-
-fn actions_row1(active: bool, messages: &Messages) -> Value {
+fn primary_actions_row(app: &App, state: &State, messages: &Messages) -> Value {
+    let active = state.is_active(&app.id);
     row(
-        Some("actions-row1"),
+        Some("svc-actions"),
         4,
         vec![
             button(
-                "run",
+                "svc-run",
                 &tr(messages, "dashboard.button.run"),
                 Some("winc:run"),
                 true,
                 active,
             ),
             button(
-                "stop",
+                "svc-stop",
                 &tr(messages, "dashboard.button.stop"),
                 Some("winc:stop"),
                 false,
                 !active,
             ),
             button(
-                "restart",
+                "svc-restart",
                 &tr(messages, "dashboard.button.restart"),
                 Some("winc:restart"),
                 false,
                 !active,
             ),
+            button(
+                "svc-edit",
+                &tr(messages, "services.edit"),
+                Some("winc:configure"),
+                false,
+                false,
+            ),
         ],
     )
 }
 
-fn actions_row2(state: &State, app: &App, messages: &Messages) -> Value {
-    let mut buttons = vec![
-        button(
-            "build",
-            &tr(messages, "dashboard.button.build"),
-            Some("winc:build"),
-            false,
-            false,
-        ),
-        button(
-            "test",
-            &tr(messages, "dashboard.button.test"),
-            Some("winc:test"),
-            false,
-            false,
-        ),
-        button(
-            "open",
-            &tr(messages, "dashboard.button.open"),
-            Some("winc:open"),
-            false,
-            state.app_url_for(&app.id).is_none(),
-        ),
-    ];
-    if app.main_class.is_some() {
-        buttons.push(button(
-            "open-main",
-            &tr(messages, "dashboard.button.open_main"),
-            Some("winc:code"),
-            false,
-            false,
-        ));
-    }
-    row(Some("actions-row2"), 4, buttons)
+fn tools_row(app: &App, state: &State, messages: &Messages) -> Value {
+    let active = state.is_active(&app.id);
+    row(
+        Some("svc-tools"),
+        4,
+        vec![
+            button(
+                "svc-build",
+                &tr(messages, "dashboard.button.build"),
+                Some("winc:build"),
+                false,
+                false,
+            ),
+            button(
+                "svc-test",
+                &tr(messages, "dashboard.button.test"),
+                Some("winc:test"),
+                false,
+                false,
+            ),
+            button(
+                "svc-terminal",
+                &tr(messages, "services.show_terminal"),
+                Some("winc:terminal"),
+                false,
+                !active,
+            ),
+            button(
+                "svc-open",
+                &tr(messages, "dashboard.button.open"),
+                Some("winc:open"),
+                false,
+                state.app_url_for(&app.id).is_none(),
+            ),
+            button(
+                "svc-open-main",
+                &tr(messages, "dashboard.button.open_main"),
+                Some("winc:code"),
+                false,
+                app.main_class.is_none(),
+            ),
+        ],
+    )
 }
 
-fn run_options(state: &State, app: &App, messages: &Messages) -> Value {
-    let options = state.run_options(&app.id);
-    let mut children = vec![muted(tr(messages, "dashboard.run_options"))];
-    if !app.profiles.is_empty() {
-        let names: Vec<String> = app.profiles.iter().take(100).cloned().collect();
-        let selected: Vec<usize> = names
-            .iter()
-            .enumerate()
-            .filter(|(_, name)| options.selected_profiles.contains(name))
-            .map(|(index, _)| index)
-            .collect();
-        children.push(select_multi(
-            "profiles",
-            &tr(messages, "dashboard.profiles"),
-            &names,
-            &selected,
-        ));
-    }
-    children.push(input(
-        "extra-profiles",
-        &tr(messages, "dashboard.extra_profiles"),
-        &options.extra_profiles,
-        &tr(messages, "dashboard.extra_profiles.placeholder"),
-    ));
-    children.push(input(
-        "args",
-        &tr(messages, "dashboard.args"),
-        &options.args,
-        "--server.port=8081 --debug=true",
-    ));
-    children.push(preview_node(state, &app.id, messages));
-    column(Some("run-options"), 4, children)
-}
-
-fn log_node(state: &State, app: &App) -> Value {
-    let body = state
-        .processes
-        .get(&app.id)
-        .map(|process| process.log_tail.clone())
-        .filter(|tail| !tail.trim().is_empty())
-        .unwrap_or_default();
-    code(Some("log-tail"), &body, "", LOG_TAIL_CHARS)
-}
-
-/// The command preview under the run options; also sent by `winc/update` while typing.
-pub fn preview_node(state: &State, app_id: &str, messages: &Messages) -> Value {
-    let Some(app) = state.app(app_id) else {
-        return code(Some("cmd-preview"), "", "", PREVIEW_LIMIT);
-    };
-    let options = state.run_options(app_id);
-    let result = preview_command(
-        app,
-        &state.settings,
-        &options.selected_profiles,
-        &options.extra_profiles,
-        &options.args,
-        Platform::current(),
-    );
-    match result {
-        Ok(display) => code(Some("cmd-preview"), &display, "sh", PREVIEW_LIMIT),
-        Err(error) => code(
-            Some("cmd-preview"),
-            &error.message(messages),
-            "",
-            PREVIEW_LIMIT,
-        ),
-    }
+fn status_line(state: &State, app: &App, messages: &Messages) -> Value {
+    let mut node = text(status_text(state, app, messages));
+    node["id"] = Value::String("svc-status".to_owned());
+    node
 }
 
 fn phase_brief(state: &State, app: &App, messages: &Messages) -> String {
@@ -264,7 +218,7 @@ fn phase_brief(state: &State, app: &App, messages: &Messages) -> String {
     }
 }
 
-fn status_text(state: &State, app: &App, messages: &Messages) -> String {
+pub(crate) fn status_text(state: &State, app: &App, messages: &Messages) -> String {
     let Some(process) = state.processes.get(&app.id) else {
         return match state.app_url_for(&app.id) {
             Some(url) => trf(messages, "dashboard.status.stopped_url", &[("url", &url)]),
@@ -300,7 +254,7 @@ fn status_text(state: &State, app: &App, messages: &Messages) -> String {
     }
 }
 
-fn exit_text(process: &ProcessState, messages: &Messages) -> String {
+fn exit_text(process: &crate::plugin::state::ProcessState, messages: &Messages) -> String {
     let Some(exit) = &process.exit else {
         return tr(messages, "dashboard.status.exited_unknown");
     };
@@ -323,14 +277,13 @@ pub fn updates(state: &State, messages: &Messages) -> Vec<(&'static str, Value)>
     if state.apps.is_empty() {
         return updates;
     }
-    updates.push(("apps", apps_tree(state, messages)));
-    let Some(app) = state.selected_app() else {
-        return updates;
-    };
-    let active = state.is_active(&app.id);
-    updates.push(("status-line", status_line(state, app, messages)));
-    updates.push(("actions-row1", actions_row1(active, messages)));
-    updates.push(("actions-row2", actions_row2(state, app, messages)));
-    updates.push(("log-tail", log_node(state, app)));
+    updates.push(("services-tree", services_tree(state, messages)));
+    if let Some(config) = state.selected_configuration()
+        && let Some(app) = state.app(&config.service_id)
+    {
+        updates.push(("svc-actions", primary_actions_row(app, state, messages)));
+        updates.push(("svc-tools", tools_row(app, state, messages)));
+        updates.push(("svc-status", status_line(state, app, messages)));
+    }
     updates
 }
