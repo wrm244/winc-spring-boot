@@ -22,10 +22,10 @@ jobs:
       matrix:
         include:
           - name: macos-arm64
-            os: macos-latest
+            os: macos-15
             target: aarch64-apple-darwin
           - name: macos-x64
-            os: macos-latest
+            os: macos-15-intel
             target: x86_64-apple-darwin
           - name: linux-arm64
             os: ubuntu-22.04-arm
@@ -69,12 +69,18 @@ jobs:
         run: |
           ext=""
           if [ "$RUNNER_OS" = Windows ]; then ext=".exe"; fi
+          bin="winc-spring-boot$ext"
           mkdir -p "stage/$TARGET_NAME" dist
           root=$PWD
-          cp "target/$TARGET/release/winc-spring-boot$ext" "stage/$TARGET_NAME/"
+          cp "target/$TARGET/release/$bin" "stage/$TARGET_NAME/"
           zip="dist/spring-boot-$TARGET_NAME.zip"
           if [ "$RUNNER_OS" = Windows ]; then
-            (cd "stage/$TARGET_NAME" && pwsh -NoProfile -Command "Compress-Archive -Path '*' -DestinationPath '$root/$zip'")
+            zip_win="$(cygpath -m "$root/$zip")"
+            (cd "stage/$TARGET_NAME" && pwsh -NoProfile -Command "Compress-Archive -Path '$bin' -DestinationPath '$zip_win'")
+            unzip -Z1 "$zip" | grep -qx "$bin" || {
+              echo "$zip does not contain $bin at its root" >&2
+              exit 1
+            }
           else
             (cd "stage/$TARGET_NAME" && zip -q -r "$root/$zip" .)
             unzip -Z "$zip" "winc-spring-boot" | grep -q '^-rwx' || {
