@@ -77,10 +77,11 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             zip_win="$(cygpath -m "$root/$zip")"
             (cd "stage/$TARGET_NAME" && pwsh -NoProfile -Command "Compress-Archive -Path '$bin' -DestinationPath '$zip_win'")
-            unzip -Z1 "$zip" | grep -qx "$bin" || {
-              echo "$zip does not contain $bin at its root" >&2
+            entries="$(pwsh -NoProfile -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; \$archive = [IO.Compression.ZipFile]::OpenRead('$zip_win'); try { \$archive.Entries.FullName } finally { \$archive.Dispose() }" | tr -d '\r')"
+            if [ "$entries" != "$bin" ]; then
+              echo "$zip contains unexpected entries: $entries" >&2
               exit 1
-            }
+            fi
           else
             (cd "stage/$TARGET_NAME" && zip -q -r "$root/$zip" .)
             unzip -Z "$zip" "winc-spring-boot" | grep -q '^-rwx' || {
