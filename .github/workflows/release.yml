@@ -1,0 +1,128 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (v*)
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+          - name: macos-x64
+            os: macos-latest
+            target: x86_64-apple-darwin
+          - name: linux-arm64
+            os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+          - name: linux-x64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - name: windows-arm64
+            os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+          - name: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: plugins/spring-boot
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --target "${{ matrix.target }}" --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+          workspaces: plugins/spring-boot -> target
+      - name: Build
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            export MACOSX_DEPLOYMENT_TARGET=12.0
+          fi
+          cargo build --release --locked --target "$TARGET"
+      - name: Package
+        env:
+          TARGET: ${{ matrix.target }}
+          TARGET_NAME: ${{ matrix.name }}
+        run: |
+          ext=""
+          if [ "$RUNNER_OS" = Windows ]; then ext=".exe"; fi
+          mkdir -p "stage/$TARGET_NAME" dist
+          root=$PWD
+          cp "target/$TARGET/release/winc-spring-boot$ext" "stage/$TARGET_NAME/"
+          zip="dist/spring-boot-$TARGET_NAME.zip"
+          if [ "$RUNNER_OS" = Windows ]; then
+            (cd "stage/$TARGET_NAME" && pwsh -NoProfile -Command "Compress-Archive -Path '*' -DestinationPath '$root/$zip'")
+          else
+            (cd "stage/$TARGET_NAME" && zip -q -r "$root/$zip" .)
+            unzip -Z "$zip" "winc-spring-boot" | grep -q '^-rwx' || {
+              echo "$zip does not keep the executable bit on winc-spring-boot" >&2
+              exit 1
+            }
+          fi
+          ls -l "$zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zip-${{ matrix.name }}
+          path: plugins/spring-boot/dist/spring-boot-${{ matrix.name }}.zip
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: zip-*
+          path: dist
+          merge-multiple: true
+      - name: Resolve tag
+        id: tag
+        env:
+          INPUT: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          name="${INPUT:-$REF_NAME}"
+          case "$name" in
+            v?*) ;;
+            *) echo "Tag must start with v: $name" >&2; exit 1 ;;
+          esac
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum *.zip > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.name }}
+        run: |
+          ls -l dist
+          gh release create "$TAG" dist/*.zip dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --generate-notes
