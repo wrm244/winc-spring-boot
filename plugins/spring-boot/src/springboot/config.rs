@@ -10,8 +10,9 @@ use std::sync::LazyLock;
 
 const MAX_CONFIG_BYTES: u64 = 512 * 1024;
 
-static CONFIG_FILE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(application|bootstrap)(?:-(.+))?\.(properties|ya?ml)$").unwrap());
+static CONFIG_FILE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(application|bootstrap)(?:-(.+))?\.(properties|ya?ml)$").unwrap()
+});
 static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\$\{([^{}]+)\}").unwrap());
 static PROFILE_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Za-z0-9][A-Za-z0-9._-]*$").unwrap());
@@ -52,7 +53,11 @@ pub fn parse_properties(text: &str) -> BTreeMap<String, String> {
     let mut logical: Vec<String> = Vec::new();
     let mut pending = String::new();
     for raw in text.lines() {
-        let part = if pending.is_empty() { raw } else { raw.trim_start() };
+        let part = if pending.is_empty() {
+            raw
+        } else {
+            raw.trim_start()
+        };
         let line = format!("{pending}{part}");
         let trimmed = line.trim_end();
         let trailing = trimmed.chars().rev().take_while(|c| *c == '\\').count();
@@ -207,7 +212,9 @@ fn strip_yaml_comment(text: &str) -> &str {
 fn yaml_scalar(text: &str) -> String {
     let text = text.trim();
     let chars: Vec<char> = text.chars().collect();
-    if chars.len() >= 2 && chars[0] == chars[chars.len() - 1] && (chars[0] == '"' || chars[0] == '\'')
+    if chars.len() >= 2
+        && chars[0] == chars[chars.len() - 1]
+        && (chars[0] == '"' || chars[0] == '\'')
     {
         let inner: String = chars[1..chars.len() - 1].iter().collect();
         return if chars[0] == '"' {
@@ -256,7 +263,8 @@ pub fn read_config(app_dir: &Path) -> ConfigData {
                 continue;
             }
             if let Ok(relative) = path.strip_prefix(app_dir) {
-                data.files.push(relative.to_string_lossy().replace('\\', "/"));
+                data.files
+                    .push(relative.to_string_lossy().replace('\\', "/"));
             }
             match captures.get(2) {
                 Some(profile_part) => {
@@ -314,7 +322,11 @@ fn resolve_placeholders(value: &str, merged: &BTreeMap<String, String>, depth: u
         .into_owned()
 }
 
-pub fn effective_config(config: &ConfigData, profiles: &[String], args: &[String]) -> EffectiveConfig {
+pub fn effective_config(
+    config: &ConfigData,
+    profiles: &[String],
+    args: &[String],
+) -> EffectiveConfig {
     let mut cli: BTreeMap<String, String> = BTreeMap::new();
     for token in args {
         if let Some(body) = token.strip_prefix("--") {

@@ -90,7 +90,10 @@ fn scan_sources(
             scan_sources(&path, suffixes, scanned, candidates);
             continue;
         }
-        let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default();
         if !suffixes.iter().any(|suffix| name.ends_with(suffix)) {
             continue;
         }
@@ -99,8 +102,8 @@ fn scan_sources(
             return;
         }
         let text = read_source(&path);
-        let annotated = text.contains("@SpringBootApplication")
-            || text.contains("@EnableAutoConfiguration");
+        let annotated =
+            text.contains("@SpringBootApplication") || text.contains("@EnableAutoConfiguration");
         let runs = text.contains("SpringApplication.run");
         if !annotated && !runs {
             continue;
@@ -120,8 +123,7 @@ fn scan_sources(
                     || line.contains("SpringApplication.run")
             })
             .map(|index| index + 1);
-        let score = i32::from(text.contains("@SpringBootApplication")) * 2
-            + i32::from(runs) * 2;
+        let score = i32::from(text.contains("@SpringBootApplication")) * 2 + i32::from(runs) * 2;
         candidates.push((
             score,
             MainClass {

@@ -10,9 +10,8 @@ pub(super) struct GradleInfo {
     pub version: String,
 }
 
-static PLUGIN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"id\s*\(?\s*["']org\.springframework\.boot["']"#).unwrap()
-});
+static PLUGIN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"id\s*\(?\s*["']org\.springframework\.boot["']"#).unwrap());
 static DEPENDENCY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r#"["']org\.springframework\.boot:spring-boot-(?:starter|dependencies)[^"']*["']|spring-boot-starter"#,
@@ -20,13 +19,14 @@ static DEPENDENCY: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 static VERSION: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"id\s*\(?\s*["']org\.springframework\.boot["']\s*\)?\s*version\s*["']([^"']+)["']"#)
-        .unwrap()
+    Regex::new(
+        r#"id\s*\(?\s*["']org\.springframework\.boot["']\s*\)?\s*version\s*["']([^"']+)["']"#,
+    )
+    .unwrap()
 });
 static PROJECT_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"rootProject\.name\s*=\s*["']([^"']+)["']"#).unwrap());
-static BLOCK_COMMENT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?s)/\*.*?\*/").unwrap());
+static BLOCK_COMMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)/\*.*?\*/").unwrap());
 
 pub(super) fn parse_gradle(text: &str) -> GradleInfo {
     let without_blocks = BLOCK_COMMENT.replace_all(text, "");

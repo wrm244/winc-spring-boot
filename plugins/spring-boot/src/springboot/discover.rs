@@ -149,7 +149,13 @@ fn build_app(
             } else {
                 gradle_name.to_owned()
             };
-            (name, "jar".to_owned(), info.version.clone(), Vec::new(), main)
+            (
+                name,
+                "jar".to_owned(),
+                info.version.clone(),
+                Vec::new(),
+                main,
+            )
         }
     };
     let (wrapper_dir, wrapper) = find_wrapper(directory, wrapper_names(build));
@@ -184,9 +190,7 @@ pub fn discover_apps(roots: &[PathBuf]) -> Vec<App> {
         let root = if root.is_absolute() {
             root.clone()
         } else {
-            std::env::current_dir()
-                .unwrap_or_default()
-                .join(root)
+            std::env::current_dir().unwrap_or_default().join(root)
         };
         let Ok(canonical) = fs::canonicalize(&root) else {
             continue;

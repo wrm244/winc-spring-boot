@@ -1,9 +1,7 @@
 //! Run option validation and Maven/Gradle command construction.
 
 use super::config::is_valid_profile;
-use super::model::{
-    App, BuildSystem, CommandKind, LaunchSpec, OptionError, Platform, Settings,
-};
+use super::model::{App, BuildSystem, CommandKind, LaunchSpec, OptionError, Platform, Settings};
 use regex::Regex;
 use std::collections::BTreeMap;
 use std::fs;
@@ -12,7 +10,8 @@ use std::sync::LazyLock;
 
 pub const POWERSHELL_SCRIPT: &str = "$ErrorActionPreference = 'Stop'; $p = $env:SPRING_BOOT_TOOLS_PROGRAM; $a = @(); if ($env:SPRING_BOOT_TOOLS_ARGS) { $a = @($env:SPRING_BOOT_TOOLS_ARGS | ConvertFrom-Json) }; & $p @a; exit $LASTEXITCODE";
 
-static ARG_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z][A-Za-z0-9._-]*$").unwrap());
+static ARG_NAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Za-z][A-Za-z0-9._-]*$").unwrap());
 static ARG_VALUE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Za-z0-9._:/,@+\-]*$").unwrap());
 static SAFE_WORD: LazyLock<Regex> =
@@ -228,7 +227,10 @@ pub(super) fn build_args_for_run(
                 extra.push(format!("-Dspring-boot.run.profiles={}", profiles.join(",")));
             }
             if !app_args.is_empty() {
-                extra.push(format!("-Dspring-boot.run.arguments={}", app_args.join(" ")));
+                extra.push(format!(
+                    "-Dspring-boot.run.arguments={}",
+                    app_args.join(" ")
+                ));
             }
             extra
         }
@@ -314,7 +316,11 @@ pub fn launch_spec(
     }
 }
 
-fn unix_plan(app: &App, base: &CommandBase, args: &[String]) -> (Vec<String>, BTreeMap<String, String>) {
+fn unix_plan(
+    app: &App,
+    base: &CommandBase,
+    args: &[String],
+) -> (Vec<String>, BTreeMap<String, String>) {
     let mut program = base.program.clone();
     if program.ends_with(".cmd") || program.ends_with(".bat") {
         program = match app.build {
@@ -386,4 +392,3 @@ pub fn find_app_for_path<'a>(apps: &'a [App], path: &Path) -> Option<&'a App> {
         .filter(|app| path == app.path || path.starts_with(&app.path))
         .max_by_key(|app| app.path.as_os_str().len())
 }
-
