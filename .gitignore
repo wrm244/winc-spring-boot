@@ -1,0 +1,6 @@
+target/
+dist/
+stage/
+*.zip
+.winc-bin/
+.DS_Store
