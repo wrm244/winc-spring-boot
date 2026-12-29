@@ -47,6 +47,8 @@ pub struct TerminalReply {
 }
 
 struct Inner {
+    scripted_inputs: std::collections::VecDeque<Option<String>>,
+    scripted_picks: std::collections::VecDeque<usize>,
     terminal_outputs: HashMap<u64, TerminalReply>,
     default_terminal_output: Option<TerminalReply>,
     secret: Option<String>,
@@ -92,6 +94,8 @@ impl MockWinc {
         let stdout = child.stdout.take().expect("stdout");
         let shared = Arc::new(Shared {
             inner: Mutex::new(Inner {
+                scripted_inputs: std::collections::VecDeque::new(),
+                scripted_picks: std::collections::VecDeque::new(),
                 terminal_outputs: HashMap::new(),
                 default_terminal_output: None,
                 secret: None,
@@ -154,8 +158,22 @@ impl MockWinc {
                                 Some(error) => Err(error.clone()),
                                 None => Ok(Value::Null),
                             },
-                            "winc/showPick" => Ok(json!({"index": inner.pick_index})),
+                            "winc/showPick" => {
+                                let index =
+                                    inner.scripted_picks.pop_front().unwrap_or(inner.pick_index);
+                                Ok(json!({"index": index}))
+                            }
+                            "winc/showInput" => {
+                                let reply = inner.scripted_inputs.pop_front();
+                                Ok(match reply {
+                                    Some(value) => json!({"value": value}),
+                                    None => json!({"value": Value::Null}),
+                                })
+                            }
                             "winc/killTerminal" => Ok(json!({})),
+                            "winc/showPage" | "winc/showTerminal" | "winc/runCommand" => {
+                                Ok(Value::Null)
+                            }
                             _ => Err(format!("unexpected host request: {method}")),
                         }
                     };
@@ -220,7 +238,11 @@ impl MockWinc {
     }
 
     pub fn click(&self, page: &str, id: &str) {
-        self.notify("winc/click", json!({"page": page, "tab": 1, "id": id}));
+        self.click_on(page, 1, id);
+    }
+
+    pub fn click_on(&self, page: &str, tab: u64, id: &str) {
+        self.notify("winc/click", json!({"page": page, "tab": tab, "id": id}));
     }
 
     pub fn click_item(&self, page: &str, id: &str, item: &str) {
@@ -231,9 +253,20 @@ impl MockWinc {
     }
 
     pub fn change(&self, page: &str, id: &str, value: Value) {
+        self.change_on(page, 1, id, value);
+    }
+
+    pub fn change_on(&self, page: &str, tab: u64, id: &str, value: Value) {
         self.notify(
             "winc/change",
-            json!({"page": page, "tab": 1, "id": id, "property": "value", "value": value}),
+            json!({"page": page, "tab": tab, "id": id, "property": "value", "value": value}),
+        );
+    }
+
+    pub fn input_on(&self, page: &str, tab: u64, id: &str, value: &str) {
+        self.notify(
+            "winc/input",
+            json!({"page": page, "tab": tab, "id": id, "value": value}),
         );
     }
 
@@ -392,6 +425,31 @@ impl MockWinc {
             Duration::from_secs(5),
         );
         reply.get("result").cloned().unwrap_or(Value::Null)
+    }
+
+    pub fn push_input(&self, value: Option<&str>) {
+        self.shared
+            .lock()
+            .scripted_inputs
+            .push_back(value.map(str::to_owned));
+    }
+
+    pub fn push_pick(&self, index: usize) {
+        self.shared.lock().scripted_picks.push_back(index);
+    }
+
+    pub fn clear_inputs(&self) {
+        let mut inner = self.shared.lock();
+        inner.scripted_inputs.clear();
+        inner.scripted_picks.clear();
+    }
+
+    pub fn messages_snapshot(&self) -> Vec<Value> {
+        self.shared.lock().messages.clone()
+    }
+
+    pub fn requests(&self) -> Vec<(String, Value)> {
+        self.shared.lock().requests.clone()
     }
 
     pub fn watch_patterns(&self) -> Vec<String> {
