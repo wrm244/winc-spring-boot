@@ -1,0 +1,105 @@
+{
+  "snippet.java-boot-app": {
+    "prefix": "sbboot",
+    "scope": "java",
+    "description": "Spring Boot application class",
+    "body": [
+      "@SpringBootApplication",
+      "public class ${1:Application} {",
+      "",
+      "    public static void main(String[] args) {",
+      "        SpringApplication.run(${2:Application}.class, args);",
+      "    }",
+      "}"
+    ]
+  },
+  "snippet.java-rest-controller": {
+    "prefix": "sbrestcontroller",
+    "scope": "java",
+    "description": "REST controller class",
+    "body": [
+      "@RestController",
+      "@RequestMapping(\"${1:/api}\")",
+      "public class ${2:DemoController} {",
+      "",
+      "}"
+    ]
+  },
+  "snippet.java-service": {
+    "prefix": "sbservice",
+    "scope": "java",
+    "description": "Service class",
+    "body": [
+      "@Service",
+      "public class ${1:DemoService} {",
+      "",
+      "}"
+    ]
+  },
+  "snippet.java-configuration": {
+    "prefix": "sbconfiguration",
+    "scope": "java",
+    "description": "Configuration class",
+    "body": [
+      "@Configuration",
+      "public class ${1:DemoConfiguration} {",
+      "",
+      "}"
+    ]
+  },
+  "snippet.java-config-props": {
+    "prefix": "sbconfigprops",
+    "scope": "java",
+    "description": "Configuration properties class",
+    "body": [
+      "@ConfigurationProperties(prefix = \"${1:app}\")",
+      "public class ${2:AppProperties} {",
+      "",
+      "}"
+    ]
+  },
+  "snippet.java-get-mapping": {
+    "prefix": "sbgetmapping",
+    "scope": "java",
+    "description": "GET mapping method",
+    "body": [
+      "@GetMapping(\"${1:/path}\")",
+      "public ${2:String} ${3:handle}() {",
+      "    return ${4:null};",
+      "}"
+    ]
+  },
+  "snippet.java-post-mapping": {
+    "prefix": "sbpostmapping",
+    "scope": "java",
+    "description": "POST mapping method",
+    "body": [
+      "@PostMapping(\"${1:/path}\")",
+      "public ${2:String} ${3:handle}(@RequestBody ${4:Object} body) {",
+      "    return ${5:null};",
+      "}"
+    ]
+  },
+  "snippet.java-event-listener": {
+    "prefix": "sbeventlistener",
+    "scope": "java",
+    "description": "Event listener method",
+    "body": [
+      "@EventListener",
+      "public void ${1:onEvent}(${2:ApplicationReadyEvent} event) {",
+      "",
+      "}"
+    ]
+  },
+  "snippet.java-scheduled": {
+    "prefix": "sbscheduled",
+    "scope": "java",
+    "description": "Scheduled task method",
+    "body": [
+      "@Scheduled(cron = \"${1:0 * * * * *}\")",
+      "public void ${2:run}() {",
+      "",
+      "}"
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "snippet.kotlin-boot-app": {
+    "prefix": "sbboot",
+    "scope": "kotlin",
+    "description": "Spring Boot application class",
+    "body": [
+      "@SpringBootApplication",
+      "class ${1:Application}",
+      "",
+      "fun main(args: Array<String>) {",
+      "    runApplication<${2:Application}>(*args)",
+      "}"
+    ]
+  },
+  "snippet.kotlin-rest-controller": {
+    "prefix": "sbrestcontroller",
+    "scope": "kotlin",
+    "description": "REST controller class",
+    "body": [
+      "@RestController",
+      "@RequestMapping(\"${1:/api}\")",
+      "class ${2:DemoController} {",
+      "",
+      "}"
+    ]
+  },
+  "snippet.kotlin-service": {
+    "prefix": "sbservice",
+    "scope": "kotlin",
+    "description": "Service class",
+    "body": [
+      "@Service",
+      "class ${1:DemoService} {",
+      "",
+      "}"
+    ]
+  },
+  "snippet.kotlin-config-props": {
+    "prefix": "sbconfigprops",
+    "scope": "kotlin",
+    "description": "Configuration properties class",
+    "body": [
+      "@ConfigurationProperties(prefix = \"${1:app}\")",
+      "data class ${2:AppProperties}(",
+      "    val ${3:enabled}: Boolean = true",
+      ")"
+    ]
+  }
+}

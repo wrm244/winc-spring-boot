@@ -1,0 +1,83 @@
+{
+  "snippet.application-name": {
+    "prefix": "sb.name",
+    "body": "spring.application.name=${1:demo}",
+    "description": "Spring application name"
+  },
+  "snippet.server-port": {
+    "prefix": "sb.port",
+    "body": "server.port=${1:8080}",
+    "description": "HTTP server port"
+  },
+  "snippet.datasource": {
+    "prefix": "sb.datasource",
+    "body": [
+      "spring.datasource.url=jdbc:${1:mysql}://${2:localhost}:${3:3306}/${4:demo}",
+      "spring.datasource.username=${5:root}",
+      "spring.datasource.password=${6:password}",
+      "spring.datasource.driver-class-name=${7:com.mysql.cj.jdbc.Driver}"
+    ],
+    "description": "JDBC datasource settings"
+  },
+  "snippet.jpa": {
+    "prefix": "sb.jpa",
+    "body": [
+      "spring.jpa.hibernate.ddl-auto=${1:update}",
+      "spring.jpa.show-sql=${2:true}",
+      "spring.jpa.open-in-view=${3:false}"
+    ],
+    "description": "Spring Data JPA settings"
+  },
+  "snippet.actuator": {
+    "prefix": "sb.actuator",
+    "body": [
+      "management.endpoints.web.exposure.include=${1:health,info,beans,mappings,env,configprops,loggers}",
+      "management.endpoint.health.show-details=${2:always}"
+    ],
+    "description": "Expose Actuator endpoints for Winc Spring Boot Runtime"
+  },
+  "snippet.profiles": {
+    "prefix": "sb.profiles",
+    "body": "spring.profiles.active=${1:dev,local}",
+    "description": "Active Spring profiles"
+  },
+  "snippet.logging": {
+    "prefix": "sb.logging",
+    "body": [
+      "logging.level.root=${1:INFO}",
+      "logging.level.${2:com.example}=${3:DEBUG}"
+    ],
+    "description": "Logging levels"
+  },
+  "snippet.multipart": {
+    "prefix": "sb.multipart",
+    "body": [
+      "spring.servlet.multipart.max-file-size=${1:10MB}",
+      "spring.servlet.multipart.max-request-size=${2:10MB}"
+    ],
+    "description": "Multipart upload limits"
+  },
+  "snippet.redis": {
+    "prefix": "sb.redis",
+    "body": [
+      "spring.data.redis.host=${1:localhost}",
+      "spring.data.redis.port=${2:6379}"
+    ],
+    "description": "Spring Data Redis connection"
+  },
+  "snippet.kafka": {
+    "prefix": "sb.kafka",
+    "body": "spring.kafka.bootstrap-servers=${1:localhost:9092}",
+    "description": "Kafka bootstrap servers"
+  },
+  "snippet.mail": {
+    "prefix": "sb.mail",
+    "body": [
+      "spring.mail.host=${1:smtp.example.com}",
+      "spring.mail.port=${2:587}",
+      "spring.mail.username=${3:user}",
+      "spring.mail.password=${4:secret}"
+    ],
+    "description": "Spring Mail settings"
+  }
+}

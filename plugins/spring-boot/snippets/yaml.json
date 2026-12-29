@@ -1,0 +1,87 @@
+{
+  "snippet.yaml-application-name": {
+    "prefix": "sb.name",
+    "body": [
+      "spring:",
+      "  application:",
+      "    name: ${1:demo}"
+    ],
+    "description": "Spring application name"
+  },
+  "snippet.yaml-server-port": {
+    "prefix": "sb.port",
+    "body": [
+      "server:",
+      "  port: ${1:8080}"
+    ],
+    "description": "HTTP server port"
+  },
+  "snippet.yaml-datasource": {
+    "prefix": "sb.datasource",
+    "body": [
+      "spring:",
+      "  datasource:",
+      "    url: jdbc:${1:mysql}://${2:localhost}:${3:3306}/${4:demo}",
+      "    username: ${5:root}",
+      "    password: ${6:password}",
+      "    driver-class-name: ${7:com.mysql.cj.jdbc.Driver}"
+    ],
+    "description": "JDBC datasource settings"
+  },
+  "snippet.yaml-jpa": {
+    "prefix": "sb.jpa",
+    "body": [
+      "spring:",
+      "  jpa:",
+      "    hibernate:",
+      "      ddl-auto: ${1:update}",
+      "    show-sql: ${2:true}",
+      "    open-in-view: ${3:false}"
+    ],
+    "description": "Spring Data JPA settings"
+  },
+  "snippet.yaml-actuator": {
+    "prefix": "sb.actuator",
+    "body": [
+      "management:",
+      "  endpoints:",
+      "    web:",
+      "      exposure:",
+      "        include: ${1:health,info,beans,mappings,env,configprops,loggers}",
+      "  endpoint:",
+      "    health:",
+      "      show-details: ${2:always}"
+    ],
+    "description": "Expose Actuator endpoints for Winc Spring Boot Runtime"
+  },
+  "snippet.yaml-profiles": {
+    "prefix": "sb.profiles",
+    "body": [
+      "spring:",
+      "  profiles:",
+      "    active: ${1:dev,local}"
+    ],
+    "description": "Active Spring profiles"
+  },
+  "snippet.yaml-logging": {
+    "prefix": "sb.logging",
+    "body": [
+      "logging:",
+      "  level:",
+      "    root: ${1:INFO}",
+      "    ${2:com.example}: ${3:DEBUG}"
+    ],
+    "description": "Logging levels"
+  },
+  "snippet.yaml-multipart": {
+    "prefix": "sb.multipart",
+    "body": [
+      "spring:",
+      "  servlet:",
+      "    multipart:",
+      "      max-file-size: ${1:10MB}",
+      "      max-request-size: ${2:10MB}"
+    ],
+    "description": "Multipart upload limits"
+  }
+}
