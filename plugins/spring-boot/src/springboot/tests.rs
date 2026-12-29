@@ -53,7 +53,10 @@ fn finds_boot_app_and_resolves_configuration() {
     let root = dir.path();
     write(&root.join("pom.xml"), POM);
     write(&root.join("mvnw"), "#!/bin/sh\n");
-    write(&root.join("src/main/java/com/example/demo/DemoApplication.java"), MAIN_JAVA);
+    write(
+        &root.join("src/main/java/com/example/demo/DemoApplication.java"),
+        MAIN_JAVA,
+    );
     write(
         &root.join("src/main/resources/application.properties"),
         "server.port=8081\nspring.application.name=demo\n",
@@ -81,14 +84,23 @@ fn finds_boot_app_and_resolves_configuration() {
     assert_eq!(dev.profiles, vec!["dev"]);
     assert_eq!(dev.app_port, Some(9090));
     assert_eq!(dev.management_port, Some(9091));
-    assert_eq!(dev.actuator_url.as_deref(), Some("http://127.0.0.1:9091/manage"));
+    assert_eq!(
+        dev.actuator_url.as_deref(),
+        Some("http://127.0.0.1:9091/manage")
+    );
     let cli = effective_config(
         &app.config_data,
         &["dev".to_owned()],
-        &["--server.port=7070".to_owned(), "--management.server.port=7071".to_owned()],
+        &[
+            "--server.port=7070".to_owned(),
+            "--management.server.port=7071".to_owned(),
+        ],
     );
     assert_eq!(cli.app_port, Some(7070));
-    assert_eq!(cli.actuator_url.as_deref(), Some("http://127.0.0.1:7071/manage"));
+    assert_eq!(
+        cli.actuator_url.as_deref(),
+        Some("http://127.0.0.1:7071/manage")
+    );
 }
 
 #[test]
@@ -129,7 +141,10 @@ fn ignores_non_boot_projects_and_detects_gradle_subprojects() {
         Platform::Unix,
     );
     assert_eq!(spec.cwd, root);
-    assert!(spec.display.starts_with("./gradlew --console=plain :web:bootRun"));
+    assert!(
+        spec.display
+            .starts_with("./gradlew --console=plain :web:bootRun")
+    );
     assert!(spec.argv.ends_with(&[
         ":web:bootRun".to_owned(),
         "--args=--spring.profiles.active=dev --server.port=8081".to_owned()
@@ -168,7 +183,10 @@ fn multi_module_maven_runs_module_pom_through_root_wrapper() {
         "./mvnw -B -ntp -f app/pom.xml spring-boot:run -Dspring-boot.run.profiles=dev,local -Dspring-boot.run.arguments=--debug"
     );
     assert!(spec.argv.contains(&"app/pom.xml".to_owned()));
-    assert!(spec.argv.contains(&"-Dspring-boot.run.profiles=dev,local".to_owned()));
+    assert!(
+        spec.argv
+            .contains(&"-Dspring-boot.run.profiles=dev,local".to_owned())
+    );
 }
 
 #[test]
@@ -182,15 +200,24 @@ fn custom_commands_and_windows_powershell_plan() {
     );
     let apps = discover_apps(&[root.to_path_buf()]);
     let app = &apps[0];
-    let mut settings = Settings::default();
-    settings.maven_command = "mvn -o".to_owned();
+    let settings = Settings {
+        maven_command: "mvn -o".to_owned(),
+        ..Default::default()
+    };
     let spec = launch_spec(app, &settings, &[], &[], CommandKind::Run, Platform::Unix);
     assert_eq!(spec.display, "mvn -o spring-boot:run");
     assert_eq!(
         spec.argv[..6],
         ["sh", "-c", "exec \"$@\"", "sh", "mvn", "-o"]
     );
-    let windows = launch_spec(app, &settings, &[], &[], CommandKind::Run, Platform::Windows);
+    let windows = launch_spec(
+        app,
+        &settings,
+        &[],
+        &[],
+        CommandKind::Run,
+        Platform::Windows,
+    );
     assert_eq!(windows.argv[0], "powershell");
     assert_eq!(windows.env["SPRING_BOOT_TOOLS_PROGRAM"], "mvn");
     assert_eq!(
@@ -217,7 +244,10 @@ fn validates_profiles_and_arguments() {
         parse_args_text("--debug=\"unterminated").unwrap_err(),
         OptionError::InvalidQuoting(_)
     ));
-    assert_eq!(parse_args_text("\"--debug=true\"").unwrap(), vec!["--debug=true"]);
+    assert_eq!(
+        parse_args_text("\"--debug=true\"").unwrap(),
+        vec!["--debug=true"]
+    );
     assert_eq!(
         parse_profile_names(["dev", "bad name"]).unwrap_err(),
         OptionError::InvalidProfile("bad name".to_owned())
@@ -226,9 +256,11 @@ fn validates_profiles_and_arguments() {
         parse_profile_names(["dev,local", "dev"]).unwrap(),
         vec!["dev", "local"]
     );
-    let mut settings = Settings::default();
-    settings.default_profiles = "base".to_owned();
-    settings.default_args = "--debug".to_owned();
+    let settings = Settings {
+        default_profiles: "base".to_owned(),
+        default_args: "--debug".to_owned(),
+        ..Default::default()
+    };
     let (profiles, args) = prepare_run_options(&settings, &[], "", "").unwrap();
     assert_eq!(profiles, vec!["base"]);
     assert_eq!(args, vec!["--debug"]);

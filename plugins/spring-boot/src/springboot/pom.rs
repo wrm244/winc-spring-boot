@@ -132,14 +132,12 @@ pub(super) fn boot_version(info: &PomInfo) -> String {
     } else {
         String::new()
     };
-    if version.is_empty() {
-        if let Some(plugin) = info
-            .plugins
-            .iter()
-            .find(|plugin| plugin.artifact == "spring-boot-maven-plugin" && !plugin.version.is_empty())
-        {
-            version = plugin.version.clone();
-        }
+    if version.is_empty()
+        && let Some(plugin) = info.plugins.iter().find(|plugin| {
+            plugin.artifact == "spring-boot-maven-plugin" && !plugin.version.is_empty()
+        })
+    {
+        version = plugin.version.clone();
     }
     if version.is_empty() {
         version = info
@@ -156,10 +154,7 @@ pub(super) fn boot_version(info: &PomInfo) -> String {
     version
 }
 
-fn child<'a, 'i>(
-    node: roxmltree::Node<'a, 'i>,
-    name: &str,
-) -> Option<roxmltree::Node<'a, 'i>> {
+fn child<'a, 'i>(node: roxmltree::Node<'a, 'i>, name: &str) -> Option<roxmltree::Node<'a, 'i>> {
     node.children()
         .find(|child| child.is_element() && child.tag_name().name() == name)
 }

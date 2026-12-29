@@ -10,8 +10,7 @@ pub struct LogAnalysis {
     pub failure: Option<String>,
 }
 
-static ANSI: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\x1b\[[0-9;?]*[ -/]*[@-~]").unwrap());
+static ANSI: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\x1b\[[0-9;?]*[ -/]*[@-~]").unwrap());
 static STARTED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"Started \S+ in [\d.]+ seconds").unwrap());
 static PORT: LazyLock<Regex> = LazyLock::new(|| {
@@ -60,15 +59,14 @@ fn extract_failure(text: &str) -> Option<String> {
         return None;
     }
     let lines: Vec<&str> = text.lines().collect();
-    if let Some(index) = lines.iter().position(|line| line.contains("Description:")) {
-        if let Some(line) = lines
+    if let Some(index) = lines.iter().position(|line| line.contains("Description:"))
+        && let Some(line) = lines
             .iter()
             .skip(index + 1)
             .map(|line| line.trim())
             .find(|line| !line.is_empty())
-        {
-            return Some(line.chars().take(240).collect());
-        }
+    {
+        return Some(line.chars().take(240).collect());
     }
     Some("APPLICATION FAILED TO START".to_owned())
 }
