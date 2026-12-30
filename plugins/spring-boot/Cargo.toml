@@ -1,6 +1,6 @@
 [package]
 name = "winc-spring-boot"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 publish = false
 description = "Spring Boot Tools for Winc: run Spring Boot apps, inspect Actuator, bootstrap projects from Spring Initializr, and complete configuration properties."
