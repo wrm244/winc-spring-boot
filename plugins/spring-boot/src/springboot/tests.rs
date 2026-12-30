@@ -320,3 +320,39 @@ fn analyses_spring_boot_logs() {
     assert_eq!(tail("line 1\nline 2\nline 3\n", 15), "line 2\nline 3\n");
     assert_eq!(tail("head\ntail\n", 20), "head\ntail\n");
 }
+
+#[test]
+fn detects_delegating_main_and_prefers_explicit_start_class() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(
+        &root.join("pom.xml"),
+        r#"<project><modelVersion>4.0.0</modelVersion><groupId>org.example</groupId><artifactId>gateway</artifactId><properties><start-class>org.example.Entrypoint</start-class></properties></project>"#,
+    );
+    write(
+        &root.join("src/main/java/org/example/Entrypoint.java"),
+        "package org.example;\npublic class Entrypoint {\n  public static void main(String[] args) { Bootstrap.run(Entrypoint.class, args); }\n}\n",
+    );
+    write(
+        &root.join("src/main/java/org/example/Runner.java"),
+        "package org.example;\npublic class Runner {\n  public void tick() { scheduler.run(); }\n}\n",
+    );
+
+    let apps = discover_apps(&[root.to_path_buf()]);
+    assert_eq!(apps.len(), 1);
+    assert_eq!(
+        apps[0].main_class.as_ref().unwrap().class,
+        "org.example.Entrypoint"
+    );
+
+    // Without start-class the delegating main method is still found, not ordinary `*.run(` calls.
+    write(
+        &root.join("pom.xml"),
+        r#"<project><modelVersion>4.0.0</modelVersion><groupId>org.example</groupId><artifactId>gateway</artifactId></project>"#,
+    );
+    let apps = discover_apps(&[root.to_path_buf()]);
+    assert_eq!(
+        apps[0].main_class.as_ref().unwrap().class,
+        "org.example.Entrypoint"
+    );
+}

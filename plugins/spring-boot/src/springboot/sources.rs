@@ -15,6 +15,9 @@ static PACKAGE: LazyLock<Regex> =
 static DECLARATION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?:public\s+)?(?:final\s+|open\s+)?(?:class|object)\s+(\w+)").unwrap()
 });
+static MAIN_METHOD: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:public\s+static\s+void\s+main\s*\(|fun\s+main\s*\()").unwrap()
+});
 static RUN_ENTRY: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[A-Za-z_][A-Za-z0-9_]*\s*\.\s*run\s*\(").unwrap());
 
@@ -104,11 +107,13 @@ fn scan_sources(
             return;
         }
         let text = read_source(&path);
-        let annotated = text.contains("@SpringBootApplication")
-            || text.contains("@EnableAutoConfiguration")
-            || text.contains("@BladeCloudApplication");
-        let runs = RUN_ENTRY.is_match(&text);
-        if !annotated && !runs {
+        let spring_boot_app = text.contains("@SpringBootApplication");
+        let spring_boot_config =
+            text.contains("@SpringBootConfiguration") || text.contains("@EnableAutoConfiguration");
+        // Recognise the standard Spring Boot entry point, and `main` methods that delegate to a
+        // `*.run(...)` bootstrapper so custom launch wrappers work without framework-specific rules.
+        let runs = MAIN_METHOD.is_match(&text) && RUN_ENTRY.is_match(&text);
+        if !spring_boot_app && !spring_boot_config && !runs {
             continue;
         }
         let Some(class_name) = capture(&DECLARATION, &text) else {
@@ -122,17 +127,14 @@ fn scan_sources(
             .lines()
             .position(|line| {
                 line.contains("@SpringBootApplication")
+                    || line.contains("@SpringBootConfiguration")
                     || line.contains("@EnableAutoConfiguration")
-                    || line.contains("@BladeCloudApplication")
-                    || RUN_ENTRY.is_match(line)
+                    || (MAIN_METHOD.is_match(line) || RUN_ENTRY.is_match(line))
             })
             .map(|index| index + 1);
-        let annotated_score = i32::from(text.contains("@SpringBootApplication")) * 2
-            + i32::from(
-                text.contains("@EnableAutoConfiguration")
-                    || text.contains("@BladeCloudApplication"),
-            ) * 2;
-        let score = annotated_score + i32::from(runs) * 2;
+        let score = i32::from(spring_boot_app) * 4
+            + i32::from(spring_boot_config) * 2
+            + i32::from(runs) * 2;
         candidates.push((
             score,
             MainClass {
