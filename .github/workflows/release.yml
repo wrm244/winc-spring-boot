@@ -25,7 +25,7 @@ jobs:
             os: macos-15
             target: aarch64-apple-darwin
           - name: macos-x64
-            os: macos-15-intel
+            os: macos-15
             target: x86_64-apple-darwin
           - name: linux-arm64
             os: ubuntu-22.04-arm
@@ -71,6 +71,11 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then ext=".exe"; fi
           bin="winc-spring-boot$ext"
           mkdir -p "stage/$TARGET_NAME" dist
+          if [ "$RUNNER_OS" = macOS ]; then
+            expected_arch=arm64
+            case "$TARGET" in x86_64-*) expected_arch=x86_64 ;; esac
+            lipo -info "target/$TARGET/release/$bin" | grep -qw "$expected_arch"
+          fi
           root=$PWD
           cp "target/$TARGET/release/$bin" "stage/$TARGET_NAME/"
           zip="dist/spring-boot-$TARGET_NAME.zip"
