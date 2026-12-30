@@ -51,34 +51,34 @@
     ],
     "binaries": {
       "macos-arm64": {
-        "url": "https://github.com/wrm244/winc-spring-boot/releases/download/v0.2.0/spring-boot-macos-arm64.zip",
-        "sha256": "330c9fde97042899ec1a8b7c6c12a7051ede87abe2a5a76672273daf44163d5e",
-        "size": 2068492
+        "url": "https://github.com/wrm244/winc-spring-boot/releases/download/v0.2.1/spring-boot-macos-arm64.zip",
+        "sha256": "1144702fafbad447b1b614b671104eb932366adff77296b2f51275e6713a4f62",
+        "size": 2073323
       },
       "macos-x64": {
-        "url": "https://github.com/wrm244/winc-spring-boot/releases/download/v0.2.0/spring-boot-macos-x64.zip",
-        "sha256": "00f3f4160242727e6a2154a6d1c17b3d11a8aa1d715600e715a1fe5a4b9c88f5",
-        "size": 2227467
+        "url": "https://github.com/wrm244/winc-spring-boot/releases/download/v0.2.1/spring-boot-macos-x64.zip",
+        "sha256": "ab508a181cca77d7feeabfb5880228438fef19d6f56864f1673a581bd82fab2e",
+        "size": 2237252
       },
       "linux-arm64": {
-        "url": "https://github.com/wrm244/winc-spring-boot/releases/download/v0.2.0/spring-boot-linux-arm64.zip",
-        "sha256": "a2d8c5818e8bec85b6e05bd05667f98c1527917cec788dbb1dc7748f5e989970",
-        "size": 2170950
+        "url": "https://github.com/wrm244/winc-spring-boot/releases/download/v0.2.1/spring-boot-linux-arm64.zip",
+        "sha256": "9e4d71d8dd9494e0ac477fdadf6047e25b7e5c3fae2a48277ae4b502840deadc",
+        "size": 2172978
       },
       "linux-x64": {
-        "url": "https://github.com/wrm244/winc-spring-boot/releases/download/v0.2.0/spring-boot-linux-x64.zip",
-        "sha256": "b3fa40b472c4571b1beb3e840205eee63c0367b483aec1d95b2f36ccfb0f6552",
-        "size": 2334535
+        "url": "https://github.com/wrm244/winc-spring-boot/releases/download/v0.2.1/spring-boot-linux-x64.zip",
+        "sha256": "251cecd6967a53774291287c684a18487985012a522e75608446cbfbcf4a5e44",
+        "size": 2334950
       },
       "windows-arm64": {
-        "url": "https://github.com/wrm244/winc-spring-boot/releases/download/v0.2.0/spring-boot-windows-arm64.zip",
-        "sha256": "a334c6f0e2904552a6852a3af4c9f204626777f52a90d6e48735c7abb8500781",
-        "size": 2221062
+        "url": "https://github.com/wrm244/winc-spring-boot/releases/download/v0.2.1/spring-boot-windows-arm64.zip",
+        "sha256": "077d048784e2688eddee60adb8e8c74379c1c7f02788e554cb15400499dea367",
+        "size": 2222237
       },
       "windows-x64": {
-        "url": "https://github.com/wrm244/winc-spring-boot/releases/download/v0.2.0/spring-boot-windows-x64.zip",
-        "sha256": "186942bc7a1e411f949a5f34b35a9b085fc99a92fec2e2a744fbb53f5617361b",
-        "size": 2375060
+        "url": "https://github.com/wrm244/winc-spring-boot/releases/download/v0.2.1/spring-boot-windows-x64.zip",
+        "sha256": "3aa10a47d9eec6a286eb995e1dcf950d60118d1840de90cc8f0efe34249ca602",
+        "size": 2375154
       }
     },
     "documents": [
